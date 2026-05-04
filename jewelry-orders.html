@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>주얼리 주문 관리</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&family=DM+Mono:wght@400;500&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0c0a; --surface: #161310; --surface2: #1e1a16; --border: #2e2820;
+    --gold: #c9a84c; --gold-light: #e8c97a; --gold-dim: #7a6530;
+    --text: #e8e0d5; --text-muted: #7a6e62; --text-dim: #4a4038;
+    --rose: #c97a7a; --sage: #7aac8c; --sky: #7a9ec9; --amber: #c9a07a;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Noto Serif KR',serif; min-height:100vh; }
+
+  header { border-bottom:1px solid var(--border); padding:16px 24px; display:flex; align-items:center; justify-content:space-between; background:var(--surface); position:sticky; top:0; z-index:100; flex-wrap:wrap; gap:10px; }
+  .logo { font-family:'Cormorant Garamond',serif; font-size:20px; font-style:italic; color:var(--gold); }
+  .logo span { font-style:normal; font-weight:600; font-size:10px; color:var(--text-muted); display:block; letter-spacing:0.2em; text-transform:uppercase; }
+  .header-right { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .stat-pill { padding:5px 12px; border-radius:20px; font-size:11px; font-family:'DM Mono',monospace; border:1px solid; }
+  .stat-pill.pending { border-color:var(--amber); color:var(--amber); background:rgba(201,160,122,0.08); }
+  .stat-pill.making  { border-color:var(--sky);   color:var(--sky);   background:rgba(122,158,201,0.08); }
+  .stat-pill.sent    { border-color:var(--sage);  color:var(--sage);  background:rgba(122,172,140,0.08); }
+  .sync-label { font-size:10px; font-family:'DM Mono',monospace; color:var(--text-muted); display:flex; align-items:center; gap:5px; }
+  .sync-dot { width:7px; height:7px; border-radius:50%; background:var(--text-dim); transition:background 0.3s; }
+  .sync-dot.online { background:var(--sage); }
+  .sync-dot.offline { background:var(--rose); }
+
+  main { max-width:1100px; margin:0 auto; padding:24px 16px; }
+  .toolbar { display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap; align-items:center; }
+  .btn-add { background:var(--gold); color:#0e0c0a; border:none; padding:9px 20px; border-radius:4px; font-family:'Noto Serif KR',serif; font-size:13px; font-weight:600; cursor:pointer; transition:background 0.2s; white-space:nowrap; }
+  .btn-add:hover { background:var(--gold-light); }
+  .filter-group { display:flex; gap:6px; flex-wrap:wrap; }
+  .filter-btn { padding:7px 14px; border-radius:4px; border:1px solid var(--border); background:transparent; color:var(--text-muted); font-family:'Noto Serif KR',serif; font-size:12px; cursor:pointer; transition:all 0.2s; }
+  .filter-btn:hover { border-color:var(--gold-dim); color:var(--text); }
+  .filter-btn.active { border-color:var(--gold); color:var(--gold); background:rgba(201,168,76,0.08); }
+  .search-input { background:var(--surface2); border:1px solid var(--border); color:var(--text); padding:7px 12px; border-radius:4px; font-family:'Noto Serif KR',serif; font-size:12px; width:180px; outline:none; transition:border-color 0.2s; margin-left:auto; }
+  .search-input::placeholder { color:var(--text-dim); }
+  .search-input:focus { border-color:var(--gold-dim); }
+
+  .orders-grid { display:grid; gap:8px; }
+  .section-date { font-size:11px; color:var(--text-dim); letter-spacing:0.15em; font-family:'DM Mono',monospace; text-transform:uppercase; padding:16px 4px 6px; border-bottom:1px solid var(--border); margin-bottom:2px; }
+
+  .order-card { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:14px 18px; display:grid; grid-template-columns:40px 1fr auto; gap:14px; align-items:center; transition:border-color 0.2s; animation:fadeIn 0.2s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:none} }
+  .order-card:hover { border-color:var(--gold-dim); background:var(--surface2); }
+  .order-card.status-check  { border-left:3px solid var(--amber); }
+  .order-card.status-making { border-left:3px solid var(--sky); }
+  .order-card.status-sent   { border-left:3px solid var(--sage); opacity:0.6; }
+
+  .status-icon { width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:15px; cursor:pointer; transition:transform 0.15s; border:2px solid; flex-shrink:0; }
+  .status-icon:hover { transform:scale(1.1); }
+  .status-icon.check  { border-color:var(--amber); background:rgba(201,160,122,0.1); }
+  .status-icon.making { border-color:var(--sky);   background:rgba(122,158,201,0.1); }
+  .status-icon.sent   { border-color:var(--sage);  background:rgba(122,172,140,0.1); }
+
+  .order-info { min-width:0; }
+  .order-top { display:flex; align-items:baseline; gap:8px; margin-bottom:4px; flex-wrap:wrap; }
+  .order-id { font-family:'DM Mono',monospace; font-size:10px; color:var(--text-muted); }
+  .order-platform { font-size:10px; padding:2px 7px; border-radius:10px; font-family:'DM Mono',monospace; }
+  .platform-naver     { background:rgba(0,200,100,0.12);   color:#5dc888; border:1px solid rgba(0,200,100,0.2); }
+  .platform-kakao     { background:rgba(255,210,0,0.12);   color:#d4a800; border:1px solid rgba(255,210,0,0.2); }
+  .platform-instagram { background:rgba(200,100,180,0.12); color:#d47ec0; border:1px solid rgba(200,100,180,0.2); }
+  .platform-coupang   { background:rgba(255,120,0,0.12);   color:#d47040; border:1px solid rgba(255,120,0,0.2); }
+  .platform-direct    { background:rgba(201,168,76,0.12);  color:var(--gold); border:1px solid rgba(201,168,76,0.2); }
+  .platform-etc       { background:rgba(122,110,98,0.12);  color:var(--text-muted); border:1px solid rgba(122,110,98,0.2); }
+  .status-badge { font-size:10px; padding:2px 8px; border-radius:10px; font-family:'DM Mono',monospace; white-space:nowrap; }
+  .badge-check  { background:rgba(201,160,122,0.15); color:var(--amber); }
+  .badge-making { background:rgba(122,158,201,0.15); color:var(--sky); }
+  .badge-sent   { background:rgba(122,172,140,0.15); color:var(--sage); }
+  .order-name { font-size:14px; font-weight:600; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:3px; }
+  .order-meta { display:flex; gap:12px; font-size:11px; color:var(--text-muted); flex-wrap:wrap; }
+
+  .order-actions { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+  .btn-next { background:transparent; border:1px solid var(--border); color:var(--text-muted); padding:5px 10px; border-radius:4px; font-family:'Noto Serif KR',serif; font-size:11px; cursor:pointer; transition:all 0.2s; white-space:nowrap; }
+  .btn-next:hover { border-color:var(--gold-dim); color:var(--gold); }
+  .btn-delete { background:transparent; border:none; color:var(--text-dim); cursor:pointer; font-size:13px; padding:4px; border-radius:3px; transition:color 0.2s; }
+  .btn-delete:hover { color:var(--rose); }
+
+  .empty { text-align:center; padding:60px 20px; }
+  .empty-icon { font-size:36px; margin-bottom:12px; }
+  .empty-text { font-family:'Cormorant Garamond',serif; font-size:18px; font-style:italic; color:var(--text-muted); }
+  .loading { text-align:center; padding:60px; color:var(--text-muted); font-family:'DM Mono',monospace; font-size:12px; letter-spacing:0.1em; }
+
+  .modal-overlay { position:fixed; inset:0; background:rgba(14,12,10,0.85); z-index:200; display:flex; align-items:center; justify-content:center; padding:20px; backdrop-filter:blur(4px); opacity:0; pointer-events:none; transition:opacity 0.2s; }
+  .modal-overlay.open { opacity:1; pointer-events:all; }
+  .modal { background:var(--surface); border:1px solid var(--border); border-radius:8px; width:100%; max-width:460px; padding:24px; transform:translateY(10px); transition:transform 0.2s; max-height:90vh; overflow-y:auto; }
+  .modal-overlay.open .modal { transform:none; }
+  .modal-title { font-family:'Cormorant Garamond',serif; font-size:20px; font-style:italic; color:var(--gold); margin-bottom:20px; padding-bottom:12px; border-bottom:1px solid var(--border); }
+  .form-grid { display:grid; gap:12px; }
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .form-group { display:flex; flex-direction:column; gap:5px; }
+  .form-label { font-size:10px; color:var(--text-muted); letter-spacing:0.1em; text-transform:uppercase; font-family:'DM Mono',monospace; }
+  .form-input, .form-select { background:var(--surface2); border:1px solid var(--border); color:var(--text); padding:8px 10px; border-radius:4px; font-family:'Noto Serif KR',serif; font-size:13px; outline:none; transition:border-color 0.2s; width:100%; }
+  .form-input:focus, .form-select:focus { border-color:var(--gold-dim); }
+  .form-select option { background:var(--surface2); }
+  .modal-actions { display:flex; gap:8px; margin-top:20px; justify-content:flex-end; }
+  .btn-cancel { background:transparent; border:1px solid var(--border); color:var(--text-muted); padding:8px 18px; border-radius:4px; font-family:'Noto Serif KR',serif; font-size:13px; cursor:pointer; }
+  .btn-save { background:var(--gold); color:#0e0c0a; border:none; padding:8px 22px; border-radius:4px; font-family:'Noto Serif KR',serif; font-size:13px; font-weight:600; cursor:pointer; }
+  .btn-save:hover { background:var(--gold-light); }
+
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(16px); background:var(--surface2); border:1px solid var(--gold-dim); color:var(--gold-light); padding:9px 18px; border-radius:20px; font-size:12px; font-family:'DM Mono',monospace; z-index:300; opacity:0; transition:all 0.3s; white-space:nowrap; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  @media(max-width:580px){
+    .order-card { grid-template-columns:36px 1fr; }
+    .order-actions { display:none; }
+    .search-input { width:100%; margin-left:0; }
+    .form-row { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Atelier Order <span>주얼리 주문 관리</span></div>
+  <div class="header-right">
+    <div class="sync-label">
+      <span class="sync-dot" id="sync-dot"></span>
+      <span id="sync-label">연결중...</span>
+    </div>
+    <div class="stat-pill pending" id="stat-check">확인대기 0</div>
+    <div class="stat-pill making" id="stat-making">제작중 0</div>
+    <div class="stat-pill sent"   id="stat-sent">발송완료 0</div>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <button class="btn-add" onclick="openModal()">+ 주문 추가</button>
+    <div class="filter-group">
+      <button class="filter-btn active" onclick="setFilter('all',this)">전체</button>
+      <button class="filter-btn" onclick="setFilter('check',this)">확인대기</button>
+      <button class="filter-btn" onclick="setFilter('making',this)">제작중</button>
+      <button class="filter-btn" onclick="setFilter('sent',this)">발송완료</button>
+    </div>
+    <input class="search-input" type="text" placeholder="주문자 / 상품명..." oninput="renderOrders()" id="search-input">
+  </div>
+  <div class="orders-grid" id="orders-grid"><div class="loading">⟳ 데이터 불러오는 중...</div></div>
+</main>
+
+<div class="modal-overlay" id="modal-overlay" onclick="closeModalOnBg(event)">
+  <div class="modal">
+    <div class="modal-title">새 주문 등록</div>
+    <div class="form-grid">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">주문자명 *</label><input class="form-input" id="f-name" placeholder="홍길동"></div>
+        <div class="form-group"><label class="form-label">연락처</label><input class="form-input" id="f-phone" placeholder="010-0000-0000"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">플랫폼 *</label>
+          <select class="form-select" id="f-platform">
+            <option value="naver">스마트스토어</option>
+            <option value="kakao">카카오</option>
+            <option value="instagram">인스타그램</option>
+            <option value="coupang">쿠팡</option>
+            <option value="direct">직접문의</option>
+            <option value="etc">기타</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">주문일자</label><input class="form-input" id="f-date" type="date"></div>
+      </div>
+      <div class="form-group"><label class="form-label">상품명 *</label><input class="form-input" id="f-product" placeholder="14K 골드 반지 (13호)"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">수량</label><input class="form-input" id="f-qty" type="number" value="1" min="1"></div>
+        <div class="form-group"><label class="form-label">금액</label><input class="form-input" id="f-price" placeholder="120,000"></div>
+      </div>
+      <div class="form-group"><label class="form-label">메모</label><input class="form-input" id="f-memo" placeholder="각인: 사랑해, 선물포장 요청"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">취소</button>
+      <button class="btn-save" onclick="saveOrder()">등록하기</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBbq22ghAcCEpbNgzM0EVpAvmPC-wyrE_4",
+  authDomain: "jewelry-order-cd192.firebaseapp.com",
+  projectId: "jewelry-order-cd192",
+  storageBucket: "jewelry-order-cd192.firebasestorage.app",
+  messagingSenderId: "629514996203",
+  appId: "1:629514996203:web:604cee3a32da1ed38a31ae"
+};
+
+const app = initializeApp(firebaseConfig);
+const db  = getFirestore(app);
+const col = collection(db, "orders");
+
+const STATUS = {
+  check:  { label:'확인대기', icon:'📋', badge:'badge-check',  next:'making', nextLabel:'제작 시작' },
+  making: { label:'제작중',   icon:'💎', badge:'badge-making', next:'sent',   nextLabel:'발송 완료' },
+  sent:   { label:'발송완료', icon:'✅', badge:'badge-sent',   next:null,     nextLabel:null },
+};
+const PNAMES = { naver:'스마트스토어', kakao:'카카오', instagram:'인스타그램', coupang:'쿠팡', direct:'직접문의', etc:'기타' };
+
+let orders = [];
+let currentFilter = 'all';
+
+// 실시간 동기화
+onSnapshot(query(col, orderBy("createdAt","desc")), snap => {
+  orders = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+  renderOrders();
+  document.getElementById('sync-dot').className = 'sync-dot online';
+  document.getElementById('sync-label').textContent = '실시간 연결됨';
+}, () => {
+  document.getElementById('sync-dot').className = 'sync-dot offline';
+  document.getElementById('sync-label').textContent = '오프라인';
+});
+
+// 전역 함수 노출
+window.openModal = () => {
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('modal-overlay').classList.add('open');
+};
+window.closeModal = () => {
+  document.getElementById('modal-overlay').classList.remove('open');
+  ['f-name','f-phone','f-product','f-memo','f-price'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('f-qty').value=1;
+};
+window.closeModalOnBg = e => { if(e.target.id==='modal-overlay') window.closeModal(); };
+
+window.saveOrder = async () => {
+  const name    = document.getElementById('f-name').value.trim();
+  const product = document.getElementById('f-product').value.trim();
+  if(!name||!product){ toast('주문자명과 상품명을 입력해주세요'); return; }
+  await addDoc(col, {
+    name, product,
+    phone:    document.getElementById('f-phone').value.trim(),
+    platform: document.getElementById('f-platform').value,
+    date:     document.getElementById('f-date').value,
+    qty:      parseInt(document.getElementById('f-qty').value)||1,
+    price:    document.getElementById('f-price').value.trim(),
+    memo:     document.getElementById('f-memo').value.trim(),
+    status:   'check',
+    createdAt: serverTimestamp(),
+  });
+  window.closeModal();
+  toast(`"${name}" 주문이 등록되었습니다 ✨`);
+};
+
+window.nextStatus = async id => {
+  const o = orders.find(x=>x.id===id);
+  if(!o||!STATUS[o.status]?.next) return;
+  const next = STATUS[o.status].next;
+  await updateDoc(doc(db,"orders",id), { status:next });
+  toast({ making:'제작을 시작합니다 💎', sent:'발송 완료 처리했습니다 ✅' }[next]);
+};
+
+window.deleteOrder = async id => {
+  if(!confirm('이 주문을 삭제할까요?')) return;
+  await deleteDoc(doc(db,"orders",id));
+  toast('삭제되었습니다');
+};
+
+window.setFilter = (f, btn) => {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderOrders();
+};
+
+window.renderOrders = () => {
+  const q = document.getElementById('search-input').value.trim().toLowerCase();
+  const filtered = orders.filter(o => {
+    if(currentFilter!=='all' && o.status!==currentFilter) return false;
+    if(q && !o.name?.toLowerCase().includes(q) && !o.product?.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const counts = {check:0,making:0,sent:0};
+  orders.forEach(o=>{ if(counts[o.status]!==undefined) counts[o.status]++; });
+  document.getElementById('stat-check').textContent  = `확인대기 ${counts.check}`;
+  document.getElementById('stat-making').textContent = `제작중 ${counts.making}`;
+  document.getElementById('stat-sent').textContent   = `발송완료 ${counts.sent}`;
+
+  const grid = document.getElementById('orders-grid');
+  if(!filtered.length){
+    grid.innerHTML=`<div class="empty"><div class="empty-icon">💍</div><div class="empty-text">${q?'검색 결과가 없습니다':'등록된 주문이 없습니다'}</div></div>`;
+    return;
+  }
+
+  const byDate={};
+  filtered.forEach(o=>{ const d=o.date||'날짜없음'; (byDate[d]=byDate[d]||[]).push(o); });
+  const days=['일','월','화','수','목','금','토'];
+  let html='';
+  Object.keys(byDate).sort((a,b)=>b.localeCompare(a)).forEach(date=>{
+    let label=date;
+    if(date!=='날짜없음'){ const [y,m,d]=date.split('-'); const dt=new Date(date); label=`${y}.${m}.${d} (${days[dt.getDay()]})`; }
+    html+=`<div class="section-date">${label} — ${byDate[date].length}건</div>`;
+    byDate[date].forEach(o=>{
+      const s=STATUS[o.status]||STATUS.check;
+      html+=`
+      <div class="order-card status-${o.status}">
+        <div class="status-icon ${o.status}" onclick="nextStatus('${o.id}')" title="${s.next?'클릭 → 다음 단계':'완료'}">${s.icon}</div>
+        <div class="order-info">
+          <div class="order-top">
+            <span class="order-id">#${o.id.slice(-5).toUpperCase()}</span>
+            <span class="order-platform platform-${o.platform}">${PNAMES[o.platform]||o.platform}</span>
+            <span class="status-badge ${s.badge}">${s.label}</span>
+          </div>
+          <div class="order-name">${esc(o.name)} — ${esc(o.product)}${o.qty>1?` ×${o.qty}`:''}</div>
+          <div class="order-meta">
+            ${o.price?`<span>💰 ${esc(o.price)}원</span>`:''}
+            ${o.phone?`<span>📞 ${esc(o.phone)}</span>`:''}
+            ${o.memo?`<span>📝 ${esc(o.memo)}</span>`:''}
+          </div>
+        </div>
+        <div class="order-actions">
+          ${s.next?`<button class="btn-next" onclick="nextStatus('${o.id}')">${s.nextLabel} →</button>`:''}
+          <button class="btn-delete" onclick="deleteOrder('${o.id}')">✕</button>
+        </div>
+      </div>`;
+    });
+  });
+  grid.innerHTML=html;
+};
+
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500); }
+</script>
+</body>
+</html>
